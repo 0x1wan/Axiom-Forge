@@ -9,7 +9,7 @@
 
 ### 1.1 수정 금지 파일 목록 — Control Plane & Verification Gate (사용자 소유)
 
-에이전트는 아래 경로의 어떠한 파일도 직접 생성, 수정, 삭제할 수 없습니다.
+구현 에이전트는 아래 경로의 어떠한 파일도 직접 생성, 수정, 삭제할 수 없습니다.
 
 - **Control Plane (전역):**
   - `README.md`
@@ -38,8 +38,7 @@
 
 ## 2. Control Plane 변경 프로토콜 (변경 제안서 강제)
 
-작업 중 **Control Plane** 또는 **Verification Gate**의 수정이 불가피하다고 판단되는 경우, 에이전트는 해당 파일을 절대 직접 수정하지 않습니다.
-대신 아래 형식의 **변경 제안서(Change Proposal)**만 출력하고 작업을 즉시 중단한 채 사용자의 명시적 승인을 대기해야 합니다.
+사용자가 규칙을 소유합니다. 위임받은 설계 담당 AI는 확정된 의미를 문서, 계약, 스키마, 불변식으로 옮기고 근거와 영향을 기록할 수 있습니다. 규칙 자체의 변경, 검증 완화, 권한 확대 및 충돌은 사용자의 명시적 승인을 받은 뒤 반영합니다. 이미 승인된 내용은 재승인하지 않습니다. 구현 담당자는 자신의 검사 기준을 변경할 수 없습니다. 아래 표는 구현 담당자에게 적용됩니다. 변경이 필요한 부분은 제안하고 영향 없는 작업을 계속합니다.
 
 ```markdown
 ### [Control Plane 변경 제안서]
@@ -61,7 +60,7 @@
 | `nodes/<target-node>/pipeline/*` | **Read / Write** | **Execution Plane** — 유일하게 쓰기가 허용된 작업 반경 |
 | `nodes/<target-node>/MANIFEST.md`, `contract.schema.json`, `invariants/*` | **Read Only** | **Control Plane** — 구현 기준 및 Local Invariant 확인용 |
 | `README.md`, `AGENTS.md`, `ARCHITECTURE.md`, `global/axioms.*`, `global/invariants/*` | **Read Only** | **Control Plane** — 전역 규칙 및 공리 확인용 |
-| `artifacts/<upstream-node>/*`, `artifacts/symbol_table.json` | **Read Only** | **Artifact** — `MANIFEST.md`에 명시된 상위(Upstream) Node 출력물만 참조 |
+| `artifacts/<upstream-node>/*` | **Read Only** | **Artifact** — `MANIFEST.md`에 명시된 상위(Upstream) Node 출력물만 참조 |
 | `artifacts/<target-node>/*` | **Write (실행 산출물)** | **Artifact** — 대상 Node의 Pipeline 실행 결과 출력 경로 |
 | `nodes/<other-node>/*` (특히 타 Node의 `pipeline/*`) | **No Access** | **Scope Isolation 위반 금지** — 상위·병렬·하위 Node의 내부 코드 참조 및 수정 전면 금지 |
 | `global/linker/*` | **Read Only** | **Execution Plane (Global)** — Linker 구현이 별도로 위임된 경우에만 Write 허용 |
@@ -74,12 +73,12 @@
 1. **미등록 Node 생성 금지:** `ARCHITECTURE.md`의 **Node Registry**에 등록되지 않은 신규 Node 디렉터리(`nodes/<new-node>/`)를 임의로 생성할 수 없습니다.
 2. **프랙탈 구조 유지:** 모든 Node는 `nodes/_template/`과 동일한 내부 디렉터리 구조를 유지해야 하며, `pipeline/` 외부에 임의의 파일이나 폴더를 추가할 수 없습니다.
 3. **단방향 DAG 및 Artifact 결합 준수:**
-   - Node 간 순환 참조(Cycle)는 엄격히 금지됩니다.
+   - Node 간 제작 의존성 순환은 엄격히 금지됩니다.
    - 하위 Node는 상위(Upstream) Node의 내부 `pipeline/` 코드를 직접 임포트하거나 참조해서는 안 되며, 오직 `artifacts/`에 출력된 읽기 전용 **Artifact**만 입력으로 소비해야 합니다.
 4. **3단계 Pipeline 분리 준수:**
    - `01_parse/` (Symbolic): 원시 입력 및 상위 Artifact를 정형 데이터로 파싱
    - `02_build/` (Symbolic): 공리(`global/axioms.schema.json`)와 규칙 기반으로 구조화된 뼈대를 생성하고 결정론적 제약 검증 수행
-   - `03_render/` (Neuro): 검증된 뼈대를 바탕으로 최종 표현을 렌더링
+   - `03_render/` (Neuro 또는 결정론적 출력): 검증된 뼈대를 바탕으로 최종 표현을 렌더링
 
 ---
 
@@ -91,3 +90,6 @@
 2. **Verification Gate 1단계 (Local) 통과:** 대상 Node의 `contract.schema.json` 입출력 검증 및 `nodes/<target-node>/invariants/*` Local Invariant 100% 통과.
 3. **Verification Gate 2단계 (Global) 통과:** `global/linker/` 실행을 통한 `artifacts/symbol_table.json` 갱신 및 `global/invariants/*` Global Invariant(순환 의존성 부재, 교차 참조 무결성 등) 100% 통과.
 4. **검증 우회 금지:** 테스트 비활성화, 조건 완화, Contract/Invariant 회피 행위는 중대한 헌법 위반으로 간주합니다.
+
+
+데이터 참조는 GI-04/06을 따르며 실행 상태 반복은 제품 규칙에 따릅니다. 개발 단계 AI 사용은 배포 제품의 모델 의존성을 요구하지 않습니다. 계약 생성기와 관계 정책도 Control Plane으로 보호합니다. CI의 TODO는 완료 증거가 될 수 없습니다.

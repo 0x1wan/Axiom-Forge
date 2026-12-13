@@ -48,6 +48,9 @@ jobs:
 
       # TODO: Stage 1에서 업로드된 artifacts/가 있다면 download-artifact 액션으로 복원하세요.
 
+      - name: Test build DAG and data reference policies
+        run: python3 -m unittest discover -s global/linker -p test_references.py
+
       - name: Run Global Linker (generate artifacts/symbol_table.json)
         run: |
           # TODO: global/linker/를 실행하여 전체 Node의 Artifact를 통합하고 artifacts/symbol_table.json을 생성하세요.

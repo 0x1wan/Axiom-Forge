@@ -1,6 +1,6 @@
 # Node Manifest (Control Plane)
 
-> **주의:** 본 파일은 **Control Plane** 소속이며 사용자만 작성·수정할 수 있습니다.
+> **주의:** 본 파일은 **Control Plane** 소속이며 사용자 또는 승인 내용을 구체화하는 설계 담당자만 작성·수정할 수 있습니다.
 > 신규 **Node** 생성 시 `nodes/_template/`을 `nodes/<node-id>/`로 복제한 뒤 아래 플레이스홀더를 채우고 `ARCHITECTURE.md`에 등록하세요.
 
 ---
@@ -38,4 +38,12 @@
 
 1. `pipeline/01_parse/` **[Symbolic]:** 원시 입력 및 상위 Artifact를 정형 데이터로 파싱
 2. `pipeline/02_build/` **[Symbolic]:** `global/axioms.schema.json` 및 규칙 기반으로 구조화된 뼈대를 생성하고 결정론적 제약 검증 수행
-3. `pipeline/03_render/` **[Neuro]:** 검증된 뼈대를 바탕으로 최종 산출물을 렌더링하여 `artifacts/<node-id>/`로 출력
+3. `pipeline/03_render/` **[Neuro 또는 결정론적 출력]:** 검증된 뼈대를 바탕으로 최종 산출물을 렌더링하여 `artifacts/<node-id>/`로 출력
+
+
+## 5. 참조와 실행 정책
+
+- 내보내는 심볼 및 버전 표기 방식 — 미정
+- 참조 관계 이름과 전역 순환 정책 그룹 — 미정
+- ID 선언 입력과 실제 제작 선행 조건 — 별도 기재
+- 개발 중 AI 사용 및 출력 고정 방법, 배포 환경의 모델 의존성 — 제품별 기재

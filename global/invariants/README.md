@@ -1,7 +1,7 @@
 # Global Invariants 작성 가이드 (Control Plane)
 
 본 디렉터리는 **Control Plane** 소속이며, **Verification Gate** 2단계(`global-linker-verification`)에서 전체 시스템의 무결성을 검증하는 **Global Invariant** 명세 및 테스트를 보관합니다.
-에이전트는 본 디렉터리 내부 파일을 직접 수정할 수 없으며, 변경이 필요한 경우 `AGENTS.md`의 **Control Plane 변경 프로토콜**에 따라 변경 제안서만 제출해야 합니다.
+구현 에이전트는 본 디렉터리 내부 파일을 직접 수정할 수 없으며, 변경이 필요한 경우 `AGENTS.md`의 **Control Plane 변경 프로토콜**에 따라 변경 제안서만 제출해야 합니다.
 
 ---
 
@@ -25,3 +25,6 @@ Global Invariant는 개별 **Node**의 Local Invariant가 검증할 수 없는 �
 - **언어/도구 중립적 규격 유지:** 실행 검증 스크립트를 추가할 때 `.github/workflows/verify.yml`의 `global-linker-verification` Job에서 결정론적으로 실행 가능해야 합니다.
 - **실패 시 명확한 진단 출력:** 위반된 Global Invariant ID(예: `GI-01`~`GI-05`), 위반 대상 Node/Artifact 경로, 구체적 원인을 표준 출력으로 보고해야 합니다.
 - **활성화 등록:** 신규 Global Invariant를 추가한 경우 반드시 `ARCHITECTURE.md`의 **Active Global Invariants** 목록에 등록해야 합니다.
+
+
+5. **GI-06** — 관계별로 상호 참조 허용 여부를 선언합니다. 금지된 관계는 그룹별로 합쳐 자기 참조와 여러 관계에 걸친 순환까지 검사합니다. 구현 담당자는 정책을 수정할 수 없습니다.
