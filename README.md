@@ -1,30 +1,51 @@
 # Axiom Forge
 
-**사람이 규칙을 정하고, AI가 구현하고, 검증 결과로 변경을 판단합니다.**
+**검증 가능한 대량 데이터 생성을 위한 LLM 제약 설계**
 
-[장기 로드맵](ROADMAP.md) · [실사용 문제 기록](FIELD_NOTES.md) · [아키텍처](ARCHITECTURE.md)
+*Constraints for LLM data generation at scale, from individual records to the full dataset.*
 
-## Overview
+[아키텍처](ARCHITECTURE.md) · [장기 로드맵](ROADMAP.md) · [실사용 문제 기록](FIELD_NOTES.md)
 
-Axiom Forge는 AI가 맡은 작업의 범위와 결과를 계약으로 검증하는 독립 오픈소스 프레임워크를 목표로 합니다. 기존 Neuro-Symbolic Architecture Template(NST)에서 출발했습니다.
+LLM으로 스킬 1만 개를 만들었다고 가정해 봅시다. 모든 항목이 올바른 JSON이어도, 새 스킬이 존재하지 않는 효과를 참조하거나 이전에 만든 스킬과 같은 ID를 쓸 수 있습니다. 한 건씩 읽어서는 발견하기 어려운 오류입니다.
 
-현재 제공하는 것은 아키텍처 템플릿과 참조 Linker입니다. 규칙과 계약을 관리하는 **Control Plane**과 AI가 구현하는 **Execution Plane**을 분리합니다. 목표 검증 구조는 개별 작업을 검사하는 Local 단계와 전체 결과의 일관성을 검사하는 Global 단계로 구성됩니다.
+Axiom Forge는 **무엇을 LLM이 생성할 수 있는지, 어떤 결과를 데이터셋에 넣어도 되는지**를 사람이 정의하는 아키텍처 템플릿입니다. 사람이 고정한 값과 모델이 제안할 값을 구분하고, 생성한 후보를 개별 항목과 전체 데이터셋 두 수준에서 검증하는 프레임워크를 지향합니다.
 
-모든 **Node**는 동일한 프랙탈(Fractal) 구조(`nodes/_template/`)를 공유하며, 제작 순서에 대한 단방향 DAG와 **Scope Isolation** 원칙 아래 **Artifact**만을 통해 결합합니다.
+## 제약은 어디에 적용할까요?
 
----
+| 시점 | 사람이 정하는 기준 | 스킬 데이터 예시 |
+| --- | --- | --- |
+| 생성 전 | 고정 필드, 허용된 참조 목록, LLM이 작성할 필드 | 시스템이 ID와 등급을 배정하고 모델은 이름·설명과 효과 후보를 제안 |
+| 생성 후 · Local | 필수 필드, 값의 범위, 한 항목 안에서 지켜야 할 관계 | 비용이 음수이거나 자원 태그와 실제 비용이 다르면 해당 항목을 보류 |
+| 통합 시 · Global | 기존 데이터와 새 묶음을 합친 뒤 확인할 조건 | 중복 ID, 없는 효과를 가리키는 참조, 진화 계보의 순환을 검출 |
+| 채택 전 | 자동 검사로 판단하기 어려운 품질 기준 | 설명이 실제 효과를 잘 전달하는지, 비슷한 스킬이 지나치게 많은지 표본 검토 |
+
+예를 들어 기존 스킬 A가 B로 진화하는 상태에서 LLM이 B의 다음 진화로 A를 제안할 수 있습니다. 두 ID는 모두 존재하고 각 항목의 형식도 맞습니다. **A → B → A**를 확인해야 계보 오류가 드러납니다. 반대로 두 지역 사이를 왕복하는 경로는 같은 형태여도 유효합니다. 어떤 관계에 순환을 허용할지는 프로젝트가 결정합니다.
+
+## 현재 실행할 수 있는 범위
+
+[참조 Linker](global/linker/README.md)는 이미 생성된 데이터의 심볼과 참조를 입력받아 제작 순서, 심볼 중복, 참조 누락, 관계별 순환 정책을 검사합니다. Python 3.10 이상에서 모델이나 API 키 없이 회귀 검사를 실행할 수 있습니다.
+
+```sh
+python -m unittest discover -s global/linker -p test_references.py
+```
+
+현재 저장소에는 템플릿과 참조 구현이 있습니다. 범용 LLM 호출, 토큰 단위 출력 제한, 전체 계약의 자동 집행, 실패 항목의 선택적 재생성은 현재 제공 범위에 포함되지 않습니다. 검증 통과는 실행한 규칙을 만족했다는 의미입니다. 사실성·재미·다양성은 별도의 근거나 검토가 필요합니다.
+
+## 설계 구조
+
+사용자가 **Control Plane**에 계약과 불변식을 정의합니다. **Execution Plane**의 각 Node는 허용된 입력으로 후보를 생성합니다. 생성 담당자가 통과 기준을 바꾸지 못하도록 역할을 분리하고, 검증할 때는 모델 출력을 고정합니다. 같은 후보와 규칙으로 판정을 재현할 수 있도록 설계합니다.
 
 ## Official Glossary (공식 용어집)
 
-본 리포지토리의 모든 문서(`AGENTS.md`, `ARCHITECTURE.md` 등)는 아래 11개 공식 용어만을 일관되게 사용합니다.
+기존 Neuro-Symbolic Architecture Template(NST)의 주요 개념을 데이터 생성과 검증에 적용합니다.
 
 | 영문 명칭 | 한글 명칭 | 정의 | 매핑 경로 |
 | :--- | :--- | :--- | :--- |
 | **Template** | 템플릿 | 도메인 중립적인 메타 아키텍처 리포지토리 자체 및 신규 Node 복제용 표준 뼈대 | `/`, `nodes/_template/` |
 | **Node** | 노드 | 단방향 DAG를 구성하는 독립적 처리 단위. 모든 Node는 `nodes/_template/`과 동일한 프랙탈 구조를 가짐 | `nodes/<node-id>/` |
 | **Control Plane** | 제어 평면 | 사용자가 소유하고 설계 담당자가 승인된 의미를 구체화하는 규격·헌법·공리·계약·불변식 계층 | `README.md`, `AGENTS.md`, `ARCHITECTURE.md`, `global/axioms.schema.json`, `global/invariants/*`, `nodes/*/MANIFEST.md`, `nodes/*/contract.schema.json`, `nodes/*/invariants/*` |
-| **Execution Plane** | 실행 평면 | Control Plane의 제약과 Verification Gate 통과를 전제로 에이전트가 자율적으로 구현하는 블랙박스 실행 계층 | `nodes/<node-id>/pipeline/*`, `global/linker/*` |
-| **Verification Gate** | 검증 게이트 | 1단계(Local)와 2단계(Global)로 구성되어 Contract 및 Invariant 충족 여부를 자동 판정하는 CI 검증 관문 | `.github/workflows/verify.yml` |
+| **Execution Plane** | 실행 평면 | Control Plane의 제약과 Verification Gate 통과를 전제로 후보 데이터를 만들고 결합하는 실행 계층 | `nodes/<node-id>/pipeline/*`, `global/linker/*` |
+| **Verification Gate** | 검증 게이트 | 1단계(Local)와 2단계(Global)로 구성되어 Contract 및 Invariant 충족 여부를 자동 판정하도록 설계한 검증 관문 | `.github/workflows/verify.yml` |
 | **Contract** | 계약 | 개별 Node의 입력과 출력 데이터 형태 및 제약 조건을 정의하는 정형 스키마 | `nodes/<node-id>/contract.schema.json` |
 | **Invariant** | 불변식 | 실행 결과물이 반드시 만족해야 하는 논리적·구조적 검증 규칙(Node 단위 Local / 시스템 단위 Global) | `nodes/<node-id>/invariants/*`, `global/invariants/*` |
 | **Pipeline** | 파이프라인 | 개별 Node 내부에서 `01_parse`(Symbolic) → `02_build`(Symbolic) → `03_render`(Neuro 또는 결정론적 출력) 순으로 실행되는 3단계 처리 흐름 | `nodes/<node-id>/pipeline/` |
@@ -34,9 +55,9 @@ Axiom Forge는 AI가 맡은 작업의 범위와 결과를 계약으로 검증하
 
 ---
 
-## Quick Start (Usage)
+## 프로젝트에 적용하는 순서
 
-이 **Template**을 프로젝트로 복제한 뒤 새 **Node**를 추가하는 절차는 다음 3단계를 따릅니다.
+먼저 소수의 채택·기각 예시와 이유를 비교합니다. 반복되는 판단 중 자동으로 검사할 수 있는 기준을 계약과 불변식으로 옮깁니다.
 
 1. **`nodes/_template/` 복제 및 Control Plane 정의**
    - `nodes/_template/` 디렉터리를 `nodes/<node-id>/`로 복제합니다.
@@ -46,7 +67,7 @@ Axiom Forge는 AI가 맡은 작업의 범위와 결과를 계약으로 검증하
    - 필요 시 `global/axioms.schema.json` 및 `global/invariants/`에 Global Invariant를 반영합니다.
 3. **에이전트에게 `pipeline/` 구현 위임**
    - 에이전트에게 `AGENTS.md`를 준수하여 대상 Node의 `nodes/<node-id>/pipeline/`(`01_parse/`, `02_build/`, `03_render/`) 구현을 위임합니다.
-   - 구현 완료 여부는 **Verification Gate**(`.github/workflows/verify.yml`)의 1단계(Local) 및 2단계(Global) 100% 통과로 판정합니다.
+   - 고정된 정상·오류 표본으로 Local과 Global 검사를 연결합니다. 두 검사가 실제로 실행되는지 확인한 뒤 생성량을 늘립니다.
 
 
 ## 독립적인 프로젝트 운영
