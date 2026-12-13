@@ -1,9 +1,15 @@
-# Neuro-Symbolic Architecture Template
+# Axiom Forge
+
+**사람이 규칙을 정하고, AI가 구현하고, 검증 결과로 변경을 판단합니다.**
+
+[장기 로드맵](ROADMAP.md) · [실사용 문제 기록](FIELD_NOTES.md) · [아키텍처](ARCHITECTURE.md)
 
 ## Overview
 
-이 리포지토리는 **안전한 블랙박스 자동화(Safe Black-Box Automation)**를 달성하기 위한 도메인 중립적 **뉴로-심볼릭(Neuro-Symbolic) 메타 아키텍처 Template**입니다.
-인간이 소유하는 규칙·계약 계층(**Control Plane**)과 AI 에이전트가 자율 구현하는 실행 계층(**Execution Plane**)을 엄격히 분리하고, 2단계 자동 검증(**Verification Gate**)으로 무결성을 강제합니다.
+Axiom Forge는 AI가 맡은 작업의 범위와 결과를 계약으로 검증하는 독립 오픈소스 프레임워크를 목표로 합니다. 기존 Neuro-Symbolic Architecture Template(NST)에서 출발했습니다.
+
+현재 제공하는 것은 아키텍처 템플릿과 참조 Linker입니다. 규칙과 계약을 관리하는 **Control Plane**과 AI가 구현하는 **Execution Plane**을 분리합니다. 목표 검증 구조는 개별 작업을 검사하는 Local 단계와 전체 결과의 일관성을 검사하는 Global 단계로 구성됩니다.
+
 모든 **Node**는 동일한 프랙탈(Fractal) 구조(`nodes/_template/`)를 공유하며, 제작 순서에 대한 단방향 DAG와 **Scope Isolation** 원칙 아래 **Artifact**만을 통해 결합합니다.
 
 ---
