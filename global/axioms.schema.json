@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/neuro-symbolic-template/global/axioms.schema.json",
+  "title": "Global Axioms Schema",
+  "description": "Control Plane: Domain-neutral root schema defining shared global axioms, primitive types, and identifier formats referenced across all Node Contracts and Artifacts.",
+  "$defs": {},
+  "type": "object",
+  "properties": {},
+  "additionalProperties": false
+}

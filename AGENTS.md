@@ -1,0 +1,93 @@
+# AGENTS.md — 에이전트 헌법 (Control Plane Governance)
+
+본 문서는 이 **Template** 내에서 작업하는 모든 AI 에이전트가 반드시 준수해야 하는 최상위 규칙을 정의합니다.
+본 문서에 등장하는 모든 용어는 [README.md](./README.md)의 **Official Glossary (공식 용어집)** 정의를 따릅니다.
+
+---
+
+## 1. 계층별 파일 권한 (Control Plane vs. Execution Plane)
+
+### 1.1 수정 금지 파일 목록 — Control Plane & Verification Gate (사용자 소유)
+
+에이전트는 아래 경로의 어떠한 파일도 직접 생성, 수정, 삭제할 수 없습니다.
+
+- **Control Plane (전역):**
+  - `README.md`
+  - `AGENTS.md`
+  - `ARCHITECTURE.md`
+  - `global/axioms.*` (`global/axioms.schema.json`)
+  - `global/invariants/*`
+- **Control Plane (Template 및 개별 Node):**
+  - `nodes/_template/MANIFEST.md`
+  - `nodes/_template/contract.*` (`nodes/_template/contract.schema.json`)
+  - `nodes/_template/invariants/*`
+  - `nodes/<node-id>/MANIFEST.md`
+  - `nodes/<node-id>/contract.*` (`nodes/<node-id>/contract.schema.json`)
+  - `nodes/<node-id>/invariants/*`
+- **Verification Gate:**
+  - `.github/workflows/verify.yml`
+
+### 1.2 수정 가능 파일 목록 — Execution Plane (에이전트 자율 구현 영역)
+
+에이전트는 작업으로 명시적으로 할당된 범위에 한하여 아래 경로 내부만 자유롭게 구현·수정할 수 있습니다.
+
+- **Node 단위 작업 시:** 할당된 단일 Node의 `nodes/<target-node>/pipeline/*` (`01_parse/`, `02_build/`, `03_render/`)
+- **Linker 단위 작업 시 (명시적 위임에 한함):** `global/linker/*`
+
+---
+
+## 2. Control Plane 변경 프로토콜 (변경 제안서 강제)
+
+작업 중 **Control Plane** 또는 **Verification Gate**의 수정이 불가피하다고 판단되는 경우, 에이전트는 해당 파일을 절대 직접 수정하지 않습니다.
+대신 아래 형식의 **변경 제안서(Change Proposal)**만 출력하고 작업을 즉시 중단한 채 사용자의 명시적 승인을 대기해야 합니다.
+
+```markdown
+### [Control Plane 변경 제안서]
+- **대상 파일:** `<수정이 필요한 Control Plane 파일 경로>`
+- **변경 사유:** `<현재 규격/Contract/Invariant의 충돌 또는 누락 사유>`
+- **제안 변경 내용:** `<구체적 변경 초안>`
+- **영향 범위:** `<영향을 받는 Node, Artifact, Local/Global Invariant 목록>`
+- **상태:** 사용자 승인 대기 중 (승인 전까지 파일 수정 보류)
+```
+
+---
+
+## 3. Scope Isolation Matrix (작업 반경 격리 규칙)
+
+특정 대상 Node(`<target-node>`)의 **Pipeline** 구현을 위임받은 에이전트의 파일 접근 권한은 아래 표로 엄격히 격리됩니다.
+
+| 대상 경로 (영역) | 권한 | 계층 / 비고 |
+| :--- | :--- | :--- |
+| `nodes/<target-node>/pipeline/*` | **Read / Write** | **Execution Plane** — 유일하게 쓰기가 허용된 작업 반경 |
+| `nodes/<target-node>/MANIFEST.md`, `contract.schema.json`, `invariants/*` | **Read Only** | **Control Plane** — 구현 기준 및 Local Invariant 확인용 |
+| `README.md`, `AGENTS.md`, `ARCHITECTURE.md`, `global/axioms.*`, `global/invariants/*` | **Read Only** | **Control Plane** — 전역 규칙 및 공리 확인용 |
+| `artifacts/<upstream-node>/*`, `artifacts/symbol_table.json` | **Read Only** | **Artifact** — `MANIFEST.md`에 명시된 상위(Upstream) Node 출력물만 참조 |
+| `artifacts/<target-node>/*` | **Write (실행 산출물)** | **Artifact** — 대상 Node의 Pipeline 실행 결과 출력 경로 |
+| `nodes/<other-node>/*` (특히 타 Node의 `pipeline/*`) | **No Access** | **Scope Isolation 위반 금지** — 상위·병렬·하위 Node의 내부 코드 참조 및 수정 전면 금지 |
+| `global/linker/*` | **Read Only** | **Execution Plane (Global)** — Linker 구현이 별도로 위임된 경우에만 Write 허용 |
+| `.github/workflows/verify.yml` | **Read Only** | **Verification Gate** — 검증 기준 확인용 (수정 및 우회 금지) |
+
+---
+
+## 4. 구조적 제약 사항 (DAG 및 사전 등록 원칙)
+
+1. **미등록 Node 생성 금지:** `ARCHITECTURE.md`의 **Node Registry**에 등록되지 않은 신규 Node 디렉터리(`nodes/<new-node>/`)를 임의로 생성할 수 없습니다.
+2. **프랙탈 구조 유지:** 모든 Node는 `nodes/_template/`과 동일한 내부 디렉터리 구조를 유지해야 하며, `pipeline/` 외부에 임의의 파일이나 폴더를 추가할 수 없습니다.
+3. **단방향 DAG 및 Artifact 결합 준수:**
+   - Node 간 순환 참조(Cycle)는 엄격히 금지됩니다.
+   - 하위 Node는 상위(Upstream) Node의 내부 `pipeline/` 코드를 직접 임포트하거나 참조해서는 안 되며, 오직 `artifacts/`에 출력된 읽기 전용 **Artifact**만 입력으로 소비해야 합니다.
+4. **3단계 Pipeline 분리 준수:**
+   - `01_parse/` (Symbolic): 원시 입력 및 상위 Artifact를 정형 데이터로 파싱
+   - `02_build/` (Symbolic): 공리(`global/axioms.schema.json`)와 규칙 기반으로 구조화된 뼈대를 생성하고 결정론적 제약 검증 수행
+   - `03_render/` (Neuro): 검증된 뼈대를 바탕으로 최종 표현을 렌더링
+
+---
+
+## 5. 작업 완료 조건 (Definition of Done, DoD)
+
+에이전트의 모든 구현 작업은 아래 조건을 **100% 충족**하기 전까지 완료로 간주되지 않습니다.
+
+1. **Scope Isolation 준수 확인:** 수정된 파일이 할당된 **Execution Plane** 경로 내부에만 존재함을 확인.
+2. **Verification Gate 1단계 (Local) 통과:** 대상 Node의 `contract.schema.json` 입출력 검증 및 `nodes/<target-node>/invariants/*` Local Invariant 100% 통과.
+3. **Verification Gate 2단계 (Global) 통과:** `global/linker/` 실행을 통한 `artifacts/symbol_table.json` 갱신 및 `global/invariants/*` Global Invariant(순환 의존성 부재, 교차 참조 무결성 등) 100% 통과.
+4. **검증 우회 금지:** 테스트 비활성화, 조건 완화, Contract/Invariant 회피 행위는 중대한 헌법 위반으로 간주합니다.

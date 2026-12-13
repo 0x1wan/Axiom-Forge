@@ -1,0 +1,60 @@
+name: Verification Gate
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  # Stage 1 (Local): 개별 Node의 입출력 Contract 및 Local Invariant 검증
+  local-node-verification:
+    name: "Job 1: Local Node Verification"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup runtime environment
+        run: |
+          # TODO: 프로젝트에서 선택한 런타임/툴체인 설치 커맨드를 작성하세요.
+          echo "TODO: Setup language/toolchain environment"
+
+      - name: Validate Node Contracts (contract.schema.json)
+        run: |
+          # TODO: nodes/<node-id>/contract.schema.json 기준으로 각 Node의 입출력 Contract를 검증하세요.
+          # TODO: (nodes/_template/ 제외, ARCHITECTURE.md Node Registry 등록 Node 대상)
+          echo "TODO: Run Contract schema validation for registered Nodes"
+
+      - name: Execute Node Pipelines & Local Invariants
+        run: |
+          # TODO: 각 Node의 pipeline/(01_parse -> 02_build -> 03_render)을 실행하여 artifacts/<node-id>/를 생성하세요.
+          # TODO: 각 Node의 nodes/<node-id>/invariants/* 테스트를 실행하고 100% 통과 여부를 확인하세요.
+          echo "TODO: Run Node Pipelines and Local Invariant checks"
+
+      # TODO: 필요 시 생성된 artifacts/를 Stage 2 Job으로 전달하도록 upload-artifact 액션을 활성화하세요.
+
+  # Stage 2 (Global): 전체 Artifact 통합 Linker 실행 및 Global Invariant 검증
+  global-linker-verification:
+    name: "Job 2: Global Linker Verification"
+    needs: local-node-verification
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup runtime environment
+        run: |
+          # TODO: 프로젝트에서 선택한 런타임/툴체인 설치 커맨드를 작성하세요.
+          echo "TODO: Setup language/toolchain environment"
+
+      # TODO: Stage 1에서 업로드된 artifacts/가 있다면 download-artifact 액션으로 복원하세요.
+
+      - name: Run Global Linker (generate artifacts/symbol_table.json)
+        run: |
+          # TODO: global/linker/를 실행하여 전체 Node의 Artifact를 통합하고 artifacts/symbol_table.json을 생성하세요.
+          echo "TODO: Run Global Linker to build artifacts/symbol_table.json"
+
+      - name: Validate Global Axioms & Global Invariants
+        run: |
+          # TODO: global/axioms.schema.json 적합성 검증을 실행하세요.
+          # TODO: global/invariants/* (DAG 순환 의존성 검사, 교차 참조 무결성, Node Registry 일치, Scope Isolation 등)를 실행하세요.
+          echo "TODO: Run Global Invariant verification suite"
